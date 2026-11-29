@@ -34,8 +34,14 @@ const isSecretFile = (p) => {
 
 const HARNESS = [
   /^\.claude\/settings\.json$/,
+  // settings.local.json ตั้ง env ทับได้ เช่น GITHUB_ACTIONS=true ที่ทำให้ quality-gate ในเครื่องถูกข้าม
+  /^\.claude\/settings\.local\.json$/,
   /^\.claude\/hooks\//,
   /^\.claude\/rules\/review\.md$/,
+  // workflow คือด่าน CI ที่ตรวจงานของ AI ห้าม AI แก้ด่านของตัวเอง
+  /^\.github\/workflows\//,
+  // dependabot.yml คุมว่า action ที่ pin ด้วย SHA จะถูกอัปเดตอย่างไร
+  /^\.github\/dependabot\.yml$/,
   /^eslint\.config\.mjs$/,
   /^tsconfig\.json$/,
   /^vitest\.config\.mts$/,

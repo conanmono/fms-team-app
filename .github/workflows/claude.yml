@@ -6,7 +6,7 @@ on:
   pull_request_review_comment:
     types: [created]
   issues:
-    types: [opened, assigned]
+    types: [opened]
   pull_request_review:
     types: [submitted]
 
@@ -18,6 +18,7 @@ jobs:
       (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')) ||
       (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
       pull-requests: read
@@ -25,14 +26,42 @@ jobs:
       id-token: write
       actions: read # Required for Claude to read CI results on PRs
     steps:
+      # action ดึง harness (.claude/, CLAUDE.md, AGENTS.md) จาก base branch ของ PR จึงรับเฉพาะ base ที่เป็น default branch
+      # กันหลักคือ disableAllHooks ใน step Run Claude Code (hook ของ base ไม่รันเลย) step นี้เป็นชั้นเสริม
+      # เพราะเลี่ยงได้ถ้าเปลี่ยน base หลัง step นี้ผ่าน (TOCTOU) แต่ยังกัน CLAUDE.md/rules ฉบับเก่าในกรณีปกติ
+      # event issue_comment ไม่มี base ref ใน payload ต้องถามจาก API (issue ที่ไม่ใช่ PR ผ่านได้เลย)
+      - name: Check PR base branch
+        id: base
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          PR_NUMBER: ${{ github.event.pull_request.number || (github.event.issue.pull_request && github.event.issue.number) || '' }}
+        run: |
+          if [ -z "$PR_NUMBER" ]; then
+            echo "allowed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          base=$(gh pr view "$PR_NUMBER" --repo "$REPO" --json baseRefName --jq .baseRefName)
+          if [ "$base" = "$DEFAULT_BRANCH" ]; then
+            echo "allowed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "allowed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning title=ข้าม Claude::PR #$PR_NUMBER มี base เป็น branch อื่นที่ไม่ใช่ $DEFAULT_BRANCH จึงไม่รัน Claude"
+          fi
+
       - name: Checkout repository
-        uses: actions/checkout@v4
+        if: steps.base.outputs.allowed == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
+          # ไม่เก็บ GITHUB_TOKEN ไว้ใน .git/config ให้ Claude อ่านเจอ (action ตั้ง git auth ของตัวเอง)
+          persist-credentials: false
 
       - name: Run Claude Code
         id: claude
-        uses: anthropics/claude-code-action@v1
+        if: steps.base.outputs.allowed == 'true'
+        uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1.0.290
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
 
@@ -40,11 +69,18 @@ jobs:
           additional_permissions: |
             actions: read
 
-          # Optional: Give a custom prompt to Claude. If this is not specified, Claude will perform the instructions specified in the comment that tagged it.
-          # prompt: 'Update the pull request description to include a summary of changes.'
+          # hook ของทีมรันนอกระบบ permission และมาจาก .claude/settings.json ของ base ถ้าเปิดไว้ hook ฉบับเก่า
+          # (ที่รัน npm run lint ของ PR) จะรันใน job ที่ถือ secret ได้ ปิดทั้งหมดจากฝั่ง workflow
+          settings: |
+            {"disableAllHooks": true}
 
-          # Optional: Add claude_args to customize behavior and configuration
-          # See https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md
-          # or https://code.claude.com/docs/en/cli-reference for available options
-          # claude_args: '--allowed-tools Bash(gh pr *)'
-
+          # action รันด้วย auto mode เป็นค่าเริ่มต้น ซึ่ง Bash ที่ไม่มี allow rule ยังรันได้ถ้าผ่าน safety review
+          # job นี้ไม่ติดตั้ง dependency และถือ secret: acceptEdits ให้แก้ไฟล์ใน workspace ได้ แต่ปฏิเสธคำสั่งที่ไม่มี rule
+          # เช่น npm/npx/node ที่จะรันโค้ดจาก PR (commit/push ยังทำได้ผ่าน wrapper ของ action)
+          # acceptEdits กัน .claude/ ให้เองอยู่แล้ว แต่ไม่กัน .github/ ซึ่งเดิม hook protect-files เป็นคนกัน
+          # จึงต้อง deny เองเมื่อปิด hook และห้ามอ่าน .git/ เผื่อ action เก็บ credential ของ git ไว้ในนั้น
+          # --append-system-prompt บอกบริบท CI เพราะกฎใน .claude/rules/git.md เขียนไว้สำหรับงานในเครื่อง
+          claude_args: |
+            --permission-mode acceptEdits
+            --disallowedTools "Edit(./.github/**),Write(./.github/**),NotebookEdit(./.github/**),Read(./.git/**),Grep(./.git/**),Glob(./.git/**)"
+            --append-system-prompt "คุณกำลังรันใน GitHub Actions ไม่ใช่เครื่องนักพัฒนา คำขอ @claude จากผู้มีสิทธิ์ write ถือเป็นการอนุญาตให้ commit ลง branch ของงานนี้ได้โดยไม่ต้องรอผู้ใช้ดู diff แต่ห้าม commit หรือ push เข้า main โดยตรง job นี้ไม่มี dependency ติดตั้ง ห้ามรัน npm, npx หรือ node ห้ามใช้ skill verify และ subagent quality-gate-runner การตรวจ lint, typecheck และ test เป็นหน้าที่ของ workflow CI ให้อ่านผลจาก CI แทนการรันเอง ถ้างานต้องรันโค้ดเพื่อยืนยันให้บอกผู้ใช้ตรง ๆ ว่ายังไม่ได้ยืนยัน"

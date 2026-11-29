@@ -43,7 +43,8 @@
 - เปลี่ยน URL ของหน้าหรือ API ต้องอัปเดตลิงก์และ `.claude/skills/verify/feature-map.md`
 
 ## Quality harness
-- ห้ามแก้กฎเพื่อให้ verification ผ่าน: `.claude/settings.json`, `.claude/hooks/`, `.claude/rules/review.md`, `eslint.config.mjs`, `tsconfig.json`, `vitest.config.mts`, `vitest.setup.ts`
+- ห้ามแก้กฎเพื่อให้ verification ผ่าน: `.claude/settings.json`, `.claude/settings.local.json`, `.claude/hooks/`, `.claude/rules/review.md`, `.github/workflows/`, `eslint.config.mjs`, `tsconfig.json`, `vitest.config.mts`, `vitest.setup.ts`
+- `.github/workflows/` เป็นด่าน CI เอง PR ที่แก้ไฟล์นี้ทำให้ check ของตัวเองขึ้นเขียวได้ (event `pull_request` ใช้ workflow จาก PR) ต้องให้คน review ทุกครั้ง ห้ามเชื่อ check เขียวของ PR นั้น
 - ห้ามปิด lint rule ด้วย `eslint-disable` โดยไม่มีเหตุผลกำกับ
 - ห้ามแก้ `generated/`, `prisma/*.db`, `package-lock.json` ด้วยมือ
 

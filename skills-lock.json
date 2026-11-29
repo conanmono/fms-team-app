@@ -17,7 +17,7 @@
     },
     "verify": {
       "source": "codingthailand/my-agent-skills",
-      "commit": "a69a115238be8b0319f4a0fff83027aa7b49c5ab",
+      "commit": "c4acc272132223e5894fed8f45191051ff5cbd26",
       "sourceType": "github",
       "skillPath": "skills/verify/SKILL.md",
       "computedHash": "95527b2f6ad767e4ec49447e9ae6bbfc6d335d48732da40fc0b38c6add197328"

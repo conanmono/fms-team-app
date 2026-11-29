@@ -32,6 +32,19 @@ if (status.status === 0) {
   if (!changed.some((p) => CODE_PATH.test(p))) process.exit(0);
 }
 
+// ใน GitHub Actions ไม่รัน gate เลย: job ของ Claude (claude.yml, claude-code-review.yml) ถือ secret
+// แต่ `npm run lint` และ npx รันโค้ดที่ PR คุมได้ (script ใน package.json, config ของ eslint/vitest)
+// ห้ามใช้การมี node_modules เป็นเงื่อนไข เพราะ PR commit โฟลเดอร์นั้นเข้ามาเองได้
+// ให้ workflow CI (.github/workflows/ci.yml) ซึ่งไม่ถือ secret ตรวจแทน นอก GitHub Actions ทำงานตามเดิม
+if (process.env.GITHUB_ACTIONS === "true") {
+  console.log(
+    JSON.stringify({
+      systemMessage: "ข้าม quality gate ใน GitHub Actions ให้ดูผลจาก workflow CI แทน",
+    }),
+  );
+  process.exit(0);
+}
+
 // ใช้ `vitest run` เพราะ `npm run test` เป็น watch mode จะค้าง
 // typecheck ต้อง typegen ก่อน เพราะ tsc ต้องใช้ route types ใน .next/types
 const checks = [

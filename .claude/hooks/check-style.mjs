@@ -28,14 +28,20 @@ if (!/^(src|__tests__)\//.test(rel) || !/\.(tsx?|jsx?|mjs)$/.test(rel) || !exist
 const problems = [];
 
 // 1) ESLint: --fix แก้ที่แก้ได้ แล้ว --max-warnings 0 เพื่อให้ warning (เช่น ตัวแปรไม่ได้ใช้) ถูกส่งกลับให้ Claude ด้วย
-const eslint = spawnSync("npx", ["eslint", "--fix", "--max-warnings", "0", rel], {
-  cwd: root,
-  encoding: "utf8",
-  shell: process.platform === "win32",
-});
-if (eslint.status !== 0) {
-  const out = [eslint.stdout, eslint.stderr, eslint.error?.message].filter(Boolean).join("\n").trim();
-  problems.push(`ESLint:\n${out.slice(0, 3000)}`);
+// ข้ามใน GitHub Actions เสมอ: npx eslint โหลด eslint.config.mjs ของ PR ใน job ที่ถือ secret
+// ห้ามใช้การมี node_modules เป็นเงื่อนไข เพราะ PR commit โฟลเดอร์นั้นเข้ามาเองได้
+// ให้ workflow CI (.github/workflows/ci.yml) ตรวจ lint แทน กฎทีมในข้อ 2 ยังตรวจตามเดิม
+const skipEslint = process.env.GITHUB_ACTIONS === "true";
+if (!skipEslint) {
+  const eslint = spawnSync("npx", ["eslint", "--fix", "--max-warnings", "0", rel], {
+    cwd: root,
+    encoding: "utf8",
+    shell: process.platform === "win32",
+  });
+  if (eslint.status !== 0) {
+    const out = [eslint.stdout, eslint.stderr, eslint.error?.message].filter(Boolean).join("\n").trim();
+    problems.push(`ESLint:\n${out.slice(0, 3000)}`);
+  }
 }
 
 // 2) กฎทีมที่ ESLint ไม่ได้ตั้งไว้ (อ่านไฟล์หลัง --fix)

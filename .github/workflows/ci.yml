@@ -1,0 +1,112 @@
+name: CI
+
+# Quality gate ของทีม (lint → typecheck → test) ชุดเดียวกับ .claude/hooks/quality-gate.mjs
+# job นี้รันโค้ดจาก PR (npm ci, eslint.config.mjs, vitest) จึงต้องไม่ถือ secret
+# ห้ามเพิ่ม secrets.* หรือ permission ที่เขียนได้ในไฟล์นี้
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# push ใหม่เข้ามาให้ยกเลิกรอบเก่าของ PR เดียวกัน ส่วน main ให้รันจนจบทุก commit
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  quality-gate:
+    name: Quality gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # integration test ต้องใช้ prisma/test.db เท่านั้น ห้ามชี้ dev.db (review.md)
+      DATABASE_URL: file:./prisma/test.db
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # generated/ ไม่อยู่ใน git ต้อง generate ก่อน tsc และ vitest
+      - name: Generate Prisma Client
+        run: npx prisma generate
+
+      - name: Create test database
+        run: npm run db:test:setup
+
+      - name: Lint
+        run: npm run lint
+
+      # กฎทีมที่ ESLint ไม่ครอบคลุม (code-style.md: console.log, @prisma/client, ../../, @ts-ignore ไม่มีเหตุผล)
+      # ใช้ตัวตรวจเดียวกับ hook check-style ไม่ต้องเขียนกฎซ้ำ GITHUB_ACTIONS=true ทำให้ hook ข้าม ESLint
+      # (step Lint ตรวจแล้ว) เหลือเฉพาะกฎ regex ส่วนไฟล์ที่ไม่ใช่ .ts/.tsx/.js/.jsx/.mjs hook ข้ามเอง
+      - name: Team style rules
+        run: |
+          # เขียนรายการไฟล์ลงไฟล์ก่อน ถ้า git ls-files ล้ม step ต้อง fail ไม่ใช่วนลูป 0 รอบแล้วผ่าน
+          files="$RUNNER_TEMP/style-files"
+          git ls-files -z -- 'src/*' '__tests__/*' > "$files"
+          status=0
+          while IFS= read -r -d '' f; do
+            jq -n --arg f "$f" '{tool_input: {file_path: $f}}' | node .claude/hooks/check-style.mjs || status=1
+          done < "$files"
+          exit "$status"
+
+      # tsc ต้องใช้ route types ใน .next/types จึงต้อง typegen ก่อน
+      - name: Typecheck
+        run: |
+          npx next typegen
+          npx tsc --noEmit
+
+      # `npm run test` เป็น watch mode จะค้าง ต้องใช้ vitest run
+      - name: Test
+        run: npx vitest run
+
+  # cacheComponents ทำให้ error ตอน prerender (blocking route) เห็นเฉพาะตอน `next build`
+  # lint/tsc/vitest ใน job quality-gate จับไม่ได้ จึงแยก job ให้รันขนานกันและตั้งเป็น required check ได้
+  # job นี้รันโค้ดจาก PR เหมือน quality-gate ห้ามเพิ่ม secrets.* ถ้า build ต้องการ env ให้ใส่ค่า dummy ที่ไม่ใช่ความลับ
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # หน้าที่ prerender ด้วยข้อมูลจาก DB ต้องใช้ prisma/test.db เท่านั้น ห้ามชี้ dev.db (review.md)
+      DATABASE_URL: file:./prisma/test.db
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # generated/ ไม่อยู่ใน git ต้อง generate ก่อน build
+      - name: Generate Prisma Client
+        run: npx prisma generate
+
+      - name: Create test database
+        run: npm run db:test:setup
+
+      - name: Build
+        run: npm run build

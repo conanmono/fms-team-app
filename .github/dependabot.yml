@@ -1,0 +1,10 @@
+version: 2
+
+# action ใน .github/workflows pin ด้วย commit SHA จึงต้องมีตัวเปิด PR อัปเดตให้ ไม่งั้นจะค้างเวอร์ชันเก่า
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: chore
