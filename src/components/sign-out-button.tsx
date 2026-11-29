@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { FOCUS_RING } from "@/components/layout/focus-ring";
 import { authClient } from "@/lib/auth-client";
 
 export function SignOutButton() {
@@ -20,7 +21,7 @@ export function SignOutButton() {
       type="button"
       onClick={handleSignOut}
       disabled={pending}
-      className="rounded-md border border-zinc-300 px-3 py-1 text-sm transition-colors hover:bg-zinc-100 disabled:opacity-60 dark:border-zinc-700 dark:hover:bg-zinc-900"
+      className={`inline-flex min-h-11 items-center justify-center rounded-lg border border-border px-4 font-medium text-foreground transition-colors hover:bg-brand-soft hover:text-brand-text disabled:opacity-60 ${FOCUS_RING}`}
     >
       ออกจากระบบ
     </button>

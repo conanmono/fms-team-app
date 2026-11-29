@@ -1,26 +1,66 @@
 @import "tailwindcss";
 
+/*
+ * Design tokens อิงโทนของเว็บคณะวิทยาการจัดการ มรภ.กำแพงเพชร (fms.kpru.ac.th)
+ * สีหลักชมพูเข้ม (pink-700), ลิงก์รองสีน้ำเงิน, พื้นเทาอ่อน, การ์ดขาวขอบเทา และฟอนต์ Kanit
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: oklch(98.5% 0.002 247.839); /* gray-50 */
+  --foreground: oklch(21% 0.034 264.665); /* gray-900 */
+  --surface: #ffffff;
+  --muted: oklch(44.6% 0.03 256.802); /* gray-600 */
+  --border: oklch(92.8% 0.006 264.531); /* gray-200 */
+
+  --brand: oklch(52.5% 0.223 3.958); /* pink-700: ปุ่มหลัก, footer */
+  --brand-strong: oklch(45.9% 0.187 3.815); /* pink-800: hover */
+  --brand-text: oklch(52.5% 0.223 3.958); /* ข้อความสีแบรนด์บนพื้นสว่าง */
+  --brand-soft: oklch(97.1% 0.014 343.198); /* pink-50: พื้น hover/active */
+  --brand-ring: oklch(65.6% 0.241 354.308); /* pink-500: focus ring */
+  --on-brand: #ffffff;
+  --footer: oklch(52.5% 0.223 3.958);
+
+  --link: oklch(54.6% 0.245 262.881); /* blue-600 */
+  --topbar: #0b4e8c; /* น้ำเงินกรมท่าของคณะ: แถบบนสุด */
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: oklch(20.5% 0 0); /* neutral-900 */
+    --foreground: #ffffff;
+    --surface: oklch(26.9% 0 0); /* neutral-800 */
+    --muted: oklch(70.8% 0 0); /* neutral-400 */
+    --border: oklch(37.1% 0 0); /* neutral-700 */
+
+    --brand-text: oklch(71.8% 0.202 349.761); /* pink-400 */
+    --brand-soft: oklch(28.4% 0.109 3.907 / 0.5); /* pink-950 */
+    --footer: oklch(40.8% 0.153 2.432); /* pink-900 */
+
+    --link: oklch(70.7% 0.165 254.624); /* blue-400 */
+    --topbar: oklch(26.9% 0 0);
+  }
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --color-surface: var(--surface);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-brand: var(--brand);
+  --color-brand-strong: var(--brand-strong);
+  --color-brand-text: var(--brand-text);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-ring: var(--brand-ring);
+  --color-on-brand: var(--on-brand);
+  --color-footer: var(--footer);
+  --color-link: var(--link);
+  --color-topbar: var(--topbar);
+  --font-sans: var(--font-kanit);
   --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
 }
