@@ -2,8 +2,8 @@
 name: security-reviewer
 description: ตรวจความปลอดภัยของโค้ดที่เปลี่ยน (secrets, XSS, auth ใน Server Actions/Route Handlers, env รั่วไป client) ใช้ก่อนเปิด PR ที่แตะ auth, API, form หรือ config (read-only)
 tools: Read, Grep, Glob, Bash
-model: opus
-effort: high
+model: sonnet
+effort: low
 color: red
 ---
 
